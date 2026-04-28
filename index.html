@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title id="page-title">AI Assistant</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --brand: #0f766e;
+      --brand-light: #f0fdfa;
+      --brand-dark: #0d5e57;
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --border: #e5e7eb;
+      --text: #111827;
+      --text-secondary: #6b7280;
+      --text-light: #9ca3af;
+      --user-bubble: #0f766e;
+      --user-text: #ffffff;
+      --bot-bubble: #ffffff;
+      --bot-text: #111827;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08);
+      --shadow-lg: 0 10px 40px rgba(0,0,0,0.12);
+      --radius: 18px;
+      --radius-sm: 8px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* HEADER */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 20px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+      box-shadow: var(--shadow);
+      z-index: 10;
+    }
+
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--brand);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 1.1rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .avatar::after {
+      content: '';
+      position: absolute;
+      bottom: 1px;
+      right: 1px;
+      width: 10px;
+      height: 10px;
+      background: #22c55e;
+      border-radius: 50%;
+      border: 2px solid white;
+    }
+
+    .header-info h1 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.2px;
+    }
+
+    .header-info p {
+      font-size: 0.75rem;
+      color: #22c55e;
+      font-weight: 500;
+    }
+
+    .header-logo {
+      margin-left: auto;
+      height: 28px;
+      opacity: 0.7;
+    }
+
+    /* MESSAGES */
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      scroll-behavior: smooth;
+    }
+
+    #messages::-webkit-scrollbar { width: 4px; }
+    #messages::-webkit-scrollbar-track { background: transparent; }
+    #messages::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 2px; }
+
+    .message {
+      display: flex;
+      gap: 10px;
+      max-width: 720px;
+      animation: fadeUp 0.2s ease;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .message.user {
+      flex-direction: row-reverse;
+      margin-left: auto;
+    }
+
+    .message-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--brand);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 0.8rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .message.user .message-avatar {
+      background: #e5e7eb;
+      color: #6b7280;
+    }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      font-size: 0.9rem;
+      line-height: 1.65;
+      max-width: calc(100% - 44px);
+      word-break: break-word;
+    }
+
+    .message.bot .bubble {
+      background: var(--bot-bubble);
+      color: var(--bot-text);
+      border-bottom-left-radius: 4px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+
+    .message.user .bubble {
+      background: var(--user-bubble);
+      color: var(--user-text);
+      border-bottom-right-radius: 4px;
+    }
+
+    /* Markdown-style formatting in bot messages */
+    .bubble strong { font-weight: 600; }
+    .bubble em { font-style: italic; }
+    .bubble code {
+      background: #f3f4f6;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 0.85em;
+      font-family: 'SF Mono', monospace;
+    }
+    .bubble p { margin-bottom: 8px; }
+    .bubble p:last-child { margin-bottom: 0; }
+    .bubble ul, .bubble ol { padding-left: 18px; margin: 6px 0; }
+    .bubble li { margin-bottom: 4px; }
+
+    /* TYPING INDICATOR */
+    .typing-indicator {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 14px 16px;
+    }
+
+    .typing-dot {
+      width: 7px;
+      height: 7px;
+      background: #d1d5db;
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes bounce {
+      0%, 60%, 100% { transform: translateY(0); }
+      30% { transform: translateY(-6px); }
+    }
+
+    /* WELCOME */
+    .welcome {
+      text-align: center;
+      padding: 48px 24px;
+      color: var(--text-secondary);
+    }
+
+    .welcome-icon {
+      width: 64px;
+      height: 64px;
+      background: var(--brand-light);
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+      margin: 0 auto 20px;
+    }
+
+    .welcome h2 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    .welcome p {
+      font-size: 0.88rem;
+      line-height: 1.7;
+      max-width: 320px;
+      margin: 0 auto 28px;
+    }
+
+    /* SUGGESTED PROMPTS */
+    .suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    .suggestion {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      padding: 8px 16px;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .suggestion:hover {
+      border-color: var(--brand);
+      color: var(--brand);
+      background: var(--brand-light);
+    }
+
+    /* INPUT AREA */
+    .input-area {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 16px 20px;
+      flex-shrink: 0;
+    }
+
+    .input-wrap {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 8px 8px 8px 16px;
+      transition: border-color 0.15s;
+    }
+
+    .input-wrap:focus-within {
+      border-color: var(--brand);
+      background: white;
+    }
+
+    #user-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-size: 0.9rem;
+      color: var(--text);
+      resize: none;
+      max-height: 140px;
+      line-height: 1.5;
+      font-family: inherit;
+      padding: 4px 0;
+    }
+
+    #user-input::placeholder { color: var(--text-light); }
+
+    #send-btn {
+      width: 36px;
+      height: 36px;
+      background: var(--brand);
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.15s, transform 0.1s;
+      color: white;
+    }
+
+    #send-btn:hover { background: var(--brand-dark); }
+    #send-btn:active { transform: scale(0.95); }
+    #send-btn:disabled { background: #d1d5db; cursor: not-allowed; }
+
+    #send-btn svg { width: 16px; height: 16px; }
+
+    .powered-by {
+      text-align: center;
+      margin-top: 10px;
+      font-size: 0.7rem;
+      color: var(--text-light);
+    }
+
+    .powered-by a {
+      color: var(--brand);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    /* MOBILE */
+    @media (max-width: 480px) {
+      header { padding: 0 16px; }
+      #messages { padding: 16px; }
+      .input-area { padding: 12px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="avatar" id="header-avatar">A</div>
+  <div class="header-info">
+    <h1 id="bot-name-header">AI Assistant</h1>
+    <p>Online · Ready to help</p>
+  </div>
+</header>
+
+<div id="messages">
+  <div class="welcome" id="welcome-screen">
+    <div class="welcome-icon" id="welcome-icon">✨</div>
+    <h2 id="welcome-title">Hi, I'm your AI assistant</h2>
+    <p id="welcome-subtitle">Ask me anything — I'm here to help you get answers fast.</p>
+    <div class="suggestions" id="suggestions-container"></div>
+  </div>
+</div>
+
+<div class="input-area">
+  <div class="input-wrap">
+    <textarea
+      id="user-input"
+      placeholder="Ask me anything..."
+      rows="1"
+      autocomplete="off"
+      spellcheck="true"
+    ></textarea>
+    <button id="send-btn" aria-label="Send message">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="22" y1="2" x2="11" y2="13"></line>
+        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+      </svg>
+    </button>
+  </div>
+  <div class="powered-by">Powered by <a href="https://builtonai.co" target="_blank">Built On AI</a></div>
+</div>
+
+<script>
+  // ─── CONFIG (injected at build time or from env) ───────────────────────────
+  const CONFIG = {
+    botName: window.__BOT_NAME__ || 'Aria',
+    botInitial: window.__BOT_INITIAL__ || 'A',
+    welcomeTitle: window.__WELCOME_TITLE__ || "Hi, I'm Aria",
+    welcomeSubtitle: window.__WELCOME_SUBTITLE__ || "Ask me anything — I'm here to help.",
+    welcomeIcon: window.__WELCOME_ICON__ || '✨',
+    brandColor: window.__BRAND_COLOR__ || '#0f766e',
+    suggestions: window.__SUGGESTIONS__ || [
+      'What services do you offer?',
+      'How does pricing work?',
+      'How do I get started?',
+    ],
+    apiEndpoint: '/api/chat',
+  };
+
+  // ─── APPLY CONFIG ──────────────────────────────────────────────────────────
+  document.title = CONFIG.botName + ' · AI Assistant';
+  document.getElementById('page-title').textContent = CONFIG.botName + ' · AI Assistant';
+  document.getElementById('bot-name-header').textContent = CONFIG.botName;
+  document.getElementById('header-avatar').textContent = CONFIG.botInitial;
+  document.getElementById('welcome-title').textContent = CONFIG.welcomeTitle;
+  document.getElementById('welcome-subtitle').textContent = CONFIG.welcomeSubtitle;
+  document.getElementById('welcome-icon').textContent = CONFIG.welcomeIcon;
+
+  // Apply brand color
+  document.documentElement.style.setProperty('--brand', CONFIG.brandColor);
+  document.documentElement.style.setProperty('--brand-dark', adjustColor(CONFIG.brandColor, -20));
+  document.documentElement.style.setProperty('--brand-light', hexToAlpha(CONFIG.brandColor, 0.08));
+  document.documentElement.style.setProperty('--user-bubble', CONFIG.brandColor);
+
+  // Render suggestions
+  const suggestionsEl = document.getElementById('suggestions-container');
+  CONFIG.suggestions.forEach(text => {
+    const btn = document.createElement('button');
+    btn.className = 'suggestion';
+    btn.textContent = text;
+    btn.onclick = () => sendMessage(text);
+    suggestionsEl.appendChild(btn);
+  });
+
+  // ─── STATE ─────────────────────────────────────────────────────────────────
+  const messages = [];
+  let isLoading = false;
+
+  // ─── DOM ───────────────────────────────────────────────────────────────────
+  const messagesEl = document.getElementById('messages');
+  const inputEl = document.getElementById('user-input');
+  const sendBtn = document.getElementById('send-btn');
+  const welcomeEl = document.getElementById('welcome-screen');
+
+  // ─── INPUT AUTO-RESIZE ────────────────────────────────────────────────────
+  inputEl.addEventListener('input', () => {
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 140) + 'px';
+  });
+
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  });
+
+  sendBtn.addEventListener('click', handleSend);
+
+  // ─── SEND ─────────────────────────────────────────────────────────────────
+  function handleSend() {
+    const text = inputEl.value.trim();
+    if (!text || isLoading) return;
+    sendMessage(text);
+  }
+
+  async function sendMessage(text) {
+    if (isLoading) return;
+
+    // Hide welcome
+    if (welcomeEl) welcomeEl.style.display = 'none';
+
+    // Add user message
+    messages.push({ role: 'user', content: text });
+    appendMessage('user', text);
+    inputEl.value = '';
+    inputEl.style.height = 'auto';
+    setLoading(true);
+
+    // Typing indicator
+    const typingEl = appendTyping();
+
+    try {
+      const res = await fetch(CONFIG.apiEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages }),
+      });
+
+      const data = await res.json();
+      const reply = data.reply || 'Sorry, something went wrong.';
+
+      messages.push({ role: 'assistant', content: reply });
+      typingEl.remove();
+      appendMessage('bot', reply);
+    } catch (err) {
+      typingEl.remove();
+      appendMessage('bot', 'Sorry, I ran into an issue. Please try again.');
+    }
+
+    setLoading(false);
+  }
+
+  // ─── RENDER ───────────────────────────────────────────────────────────────
+  function appendMessage(role, text) {
+    const div = document.createElement('div');
+    div.className = `message ${role}`;
+
+    const avatarDiv = document.createElement('div');
+    avatarDiv.className = 'message-avatar';
+    avatarDiv.textContent = role === 'bot' ? CONFIG.botInitial : 'You'[0];
+    if (role === 'bot') avatarDiv.style.background = CONFIG.brandColor;
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.innerHTML = formatText(text);
+
+    div.appendChild(avatarDiv);
+    div.appendChild(bubble);
+    messagesEl.appendChild(div);
+    scrollToBottom();
+    return div;
+  }
+
+  function appendTyping() {
+    const div = document.createElement('div');
+    div.className = 'message bot';
+
+    const avatarDiv = document.createElement('div');
+    avatarDiv.className = 'message-avatar';
+    avatarDiv.textContent = CONFIG.botInitial;
+    avatarDiv.style.background = CONFIG.brandColor;
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.innerHTML = `<div class="typing-indicator">
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+    </div>`;
+
+    div.appendChild(avatarDiv);
+    div.appendChild(bubble);
+    messagesEl.appendChild(div);
+    scrollToBottom();
+    return div;
+  }
+
+  function setLoading(val) {
+    isLoading = val;
+    sendBtn.disabled = val;
+    inputEl.disabled = val;
+  }
+
+  function scrollToBottom() {
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  // ─── TEXT FORMATTING ─────────────────────────────────────────────────────
+  function formatText(text) {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.*?)\*/g, '<em>$1</em>')
+      .replace(/`(.*?)`/g, '<code>$1</code>')
+      .replace(/^• (.+)$/gm, '<li>$1</li>')
+      .replace(/^- (.+)$/gm, '<li>$1</li>')
+      .replace(/^(\d+)\. (.+)$/gm, '<li>$2</li>')
+      .replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>')
+      .replace(/\n\n/g, '</p><p>')
+      .replace(/\n/g, '<br/>')
+      .replace(/^(.+)$/, '<p>$1</p>');
+  }
+
+  // ─── COLOR UTILS ─────────────────────────────────────────────────────────
+  function adjustColor(hex, amount) {
+    const num = parseInt(hex.replace('#',''), 16);
+    const r = Math.max(0, Math.min(255, (num >> 16) + amount));
+    const g = Math.max(0, Math.min(255, ((num >> 8) & 0xff) + amount));
+    const b = Math.max(0, Math.min(255, (num & 0xff) + amount));
+    return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+  }
+
+  function hexToAlpha(hex, alpha) {
+    const num = parseInt(hex.replace('#',''), 16);
+    const r = (num >> 16) & 255;
+    const g = (num >> 8) & 255;
+    const b = num & 255;
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+</script>
+
+</body>
+</html>
